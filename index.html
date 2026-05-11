@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova AI v2 - Ultimate Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --bg-main: #0f0f11;
+            --bg-panel: #18181b;
+            --bg-chat: #000000;
+            --bg-input: #27272a;
+            --bg-msg-user: #4f46e5;
+            --bg-msg-ai: #27272a;
+            --border: #3f3f46;
+            --accent: #6366f1;
+            --text: #f4f4f5;
+            --text-muted: #a1a1aa;
+            --font: 'Inter', sans-serif;
+            --code: 'JetBrains Mono', monospace;
+            --radius: 12px;
+        }
+
+        * { box-sizing: border-box; outline: none; }
+        body { margin: 0; font-family: var(--font); background: var(--bg-main); color: var(--text); height: 100vh; overflow: hidden; display: flex; }
+
+        /* --- SCROLLBAR --- */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+        /* --- SIDEBAR --- */
+        #sidebar {
+            width: 280px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            transition: width 0.3s ease;
+        }
+
+        .app-title {
+            font-size: 18px; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+        }
+        .badge { background: var(--accent); font-size: 10px; padding: 2px 6px; border-radius: 4px; color: white; }
+
+        /* Chat History List */
+        .history-section { flex: 1; overflow-y: auto; margin-bottom: 10px; }
+        .history-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; font-weight: 600; }
+        .chat-item {
+            padding: 10px 12px; margin-bottom: 4px; border-radius: 8px; cursor: pointer;
+            color: var(--text); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            display: flex; align-items: center; gap: 8px; transition: 0.2s;
+        }
+        .chat-item:hover { background: rgba(255,255,255,0.05); }
+        .chat-item.active { background: var(--bg-input); border-left: 3px solid var(--accent); }
+        .delete-chat { margin-left: auto; opacity: 0; transition: 0.2s; font-size: 14px; }
+        .chat-item:hover .delete-chat { opacity: 1; }
+
+        /* --- MAIN AREA --- */
+        #main-view { flex: 1; display: flex; flex-direction: column; position: relative; background: var(--bg-chat); }
+
+        /* Mode Selector (Top) */
+        .top-bar {
+            height: 50px; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 10px;
+        }
+        .mode-switch {
+            padding: 6px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid var(--border);
+            background: transparent; color: var(--text-muted); transition: 0.2s;
+        }
+        .mode-switch.active { background: var(--bg-input); color: var(--text); border-color: var(--text-muted); }
+        .mode-switch:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+
+        /* Chat Feed */
+        #chat-feed {
+            flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px;
+        }
+
+        /* Messages */
+        .msg { max-width: 800px; margin: 0 auto; width: 100%; display: flex; gap: 12px; animation: fadeUp 0.3s ease; }
+        .msg.user { flex-direction: row-reverse; }
+        
+        .avatar {
+            width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold;
+        }
+        .avatar.ai { background: linear-gradient(135deg, #4f46e5, #a855f7); color: white; }
+        .avatar.user { background: #3f3f46; color: white; }
+
+        .bubble {
+            background: var(--bg-msg-ai); padding: 12px 16px; border-radius: var(--radius);
+            font-size: 14px; line-height: 1.6; max-width: 85%;
+        }
+        .user .bubble { background: var(--bg-msg-user); color: white; border-bottom-right-radius: 2px; }
+        .ai .bubble { border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+
+        /* Code Blocks & Downloads */
+        pre { background: #111; padding: 12px; border-radius: 6px; overflow-x: auto; margin: 10px 0; border: 1px solid #333; position: relative; }
+        code { font-family: var(--code); font-size: 12px; color: #a5b4fc; }
+        .code-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 5px; }
+        .code-btn { font-size: 10px; background: #333; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        .code-btn:hover { background: var(--accent); }
+
+        /* Search Results */
+        .search-result {
+            display: flex; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+            background: rgba(255,255,255,0.02); cursor: pointer; transition: 0.2s;
+        }
+        .search-result:hover { background: rgba(255,255,255,0.05); }
+        .search-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+        .search-title { font-size: 14px; color: var(--accent); font-weight: 500; }
+        .search-snippet { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+        /* --- INPUT AREA --- */
+        .input-area {
+            padding: 20px; background: linear-gradient(to top, var(--bg-main) 20%, transparent);
+            display: flex; justify-content: center; position: relative;
+        }
+        .input-wrapper {
+            width: 100%; max-width: 800px; background: var(--bg-input); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 10px; display: flex; align-items: flex-end; gap: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3); transition: 0.2s;
+        }
+        .input-wrapper:focus-within { border-color: var(--accent); }
+        
+        textarea {
+            flex: 1; background: transparent; border: none; color: white; resize: none; font-family: var(--font);
+            font-size: 14px; padding: 4px 0; max-height: 150px;
+        }
+        
+        .action-btn {
+            background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 8px; border-radius: 6px; transition: 0.2s;
+        }
+        .action-btn:hover { background: rgba(255,255,255,0.1); color: white; }
+        .send-btn { background: var(--accent); color: white; }
+        .send-btn:hover { background: #4338ca; }
+
+        /* --- ROBLOX DASHBOARD --- */
+        .roblox-dash {
+            max-width: 800px; margin: 10px auto; width: calc(100% - 40px); background: #1c1c21; border: 1px solid var(--border);
+            border-radius: 8px; padding: 16px; display: none;
+        }
+        .roblox-dash.active { display: block; animation: fadeUp 0.3s; }
+        .dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+        .dash-stat { background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px; text-align: center; }
+        .dash-val { font-size: 18px; font-weight: bold; color: #4ade80; }
+        .dash-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+
+        /* --- SETTINGS MODAL --- */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px); z-index: 100; display: none; align-items: center; justify-content: center;
+        }
+        .modal-box {
+            background: var(--bg-panel); width: 400px; padding: 24px; border-radius: var(--radius); border: 1px solid var(--border);
+        }
+        .modal-input {
+            width: 100%; background: var(--bg-main); border: 1px solid var(--border); color: white;
+            padding: 10px; border-radius: 6px; margin: 10px 0; font-family: var(--code);
+        }
+
+        /* Animations */
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            #sidebar { position: absolute; left: -100%; height: 100%; z-index: 20; box-shadow: 10px 0 20px rgba(0,0,0,0.5); }
+            #sidebar.open { left: 0; }
+            .mobile-menu-btn { display: block; }
+        }
+        .mobile-menu-btn { display: none; background: none; border: none; color: white; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+        <div class="app-title">
+            <span style="background: linear-gradient(45deg, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Nova</span>
+            <span class="badge">V2</span>
+        </div>
+
+        <button class="action-btn" onclick="app.createChat()" style="width: 100%; margin-bottom: 20px; background: var(--bg-input); border: 1px solid var(--border); color: white; padding: 10px; display: flex; justify-content: center; gap: 8px;">
+            <span>+</span> New Chat
+        </button>
+
+        <div class="history-label">Recent Chats</div>
+        <div class="history-section" id="chat-list">
+            <!-- Chat Items Injected Here -->
+        </div>
+
+        <div style="margin-top: auto;">
+            <button class="action-btn" onclick="app.toggleSettings()" style="width: 100%; text-align: left; padding: 10px; display: flex; align-items: center; gap: 10px;">
+                ⚙️ Settings & API
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main View -->
+    <main id="main-view">
+        <div class="top-bar">
+            <button class="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+            <div style="flex: 1;"></div>
+            
+            <!-- Mode Switcher -->
+            <button class="mode-switch active" onclick="app.setMode('chat')" id="mode-chat">💬 Chat</button>
+            <button class="mode-switch" onclick="app.setMode('roblox')" id="mode-roblox">🎮 Roblox</button>
+            <button class="mode-switch" onclick="app.setMode('image')" id="mode-image">🎨 Image</button>
+            <button class="mode-switch" onclick="app.setMode('research')" id="mode-research">🔍 Research</button>
+        </div>
+
+        <!-- Roblox Dashboard (Hidden by default) -->
+        <div id="roblox-dashboard" class="roblox-dash">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0;">Connected Server</h3>
+                <span style="font-size: 10px; background: #22c55e; color: black; padding: 2px 6px; border-radius: 4px; font-weight: bold;">ONLINE</span>
+            </div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 5px;">Place ID: 9832821023 • US-East</div>
+            <div class="dash-grid">
+                <div class="dash-stat"><div class="dash-val">24</div><div class="dash-lbl">Players</div></div>
+                <div class="dash-stat"><div class="dash-val">32ms</div><div class="dash-lbl">Ping</div></div>
+                <div class="dash-stat"><div class="dash-val">12m</div><div class="dash-lbl">Uptime</div></div>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div id="chat-feed">
+            <!-- Welcome Message -->
+            <div class="msg ai">
+                <div class="avatar ai">N</div>
+                <div class="bubble">
+                    <b>Nova v2 is ready.</b><br><br>
+                    📄 <b>Upload files</b> (Lua, Text, JSON) for analysis.<br>
+                    🎮 <b>Roblox Mode:</b> Generates downloadable scripts.<br>
+                    🔍 <b>Research Mode:</b> Simulates search results.<br><br>
+                    <i>Note: Connect your OpenAI Key in Settings for real intelligence.</i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="input-area">
+            <div class="input-wrapper">
+                <!-- Hidden File Input -->
+                <input type="file" id="file-upload" style="display: none;" onchange="app.handleFile(this)">
+                
+                <button class="action-btn" title="Upload File" onclick="document.getElementById('file-upload').click()">📎</button>
+                <textarea id="user-input" rows="1" placeholder="Type a message or upload a file..."></textarea>
+                <button class="send-btn action-btn" onclick="app.sendMessage()">➤</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Settings Modal -->
+    <div class="modal" id="settings-modal">
+        <div class="modal-box">
+            <h3 style="margin-top: 0;">Settings</h3>
+            <p style="font-size: 12px; color: var(--text-muted);">Enter OpenAI API Key for smart features. Stored locally.</p>
+            <input type="password" id="api-key" class="modal-input" placeholder="sk-...">
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">System Prompt (AI Personality)</p>
+            <input type="text" id="sys-prompt" class="modal-input" placeholder="You are a helpful assistant...">
+            
+            <button class="send-btn action-btn" style="width: 100%; margin-top: 10px;" onclick="app.saveSettings()">Save & Close</button>
+        </div>
+    </div>
+
+    <script>
+        const app = {
+            state: {
+                chats: JSON.parse(localStorage.getItem('nova_chats_v2')) || [],
+                currentChatId: null,
+                mode: 'chat',
+                apiKey: localStorage.getItem('nova_api_key') || '',
+                systemPrompt: localStorage.getItem('nova_sys_prompt') || 'You are Nova, a helpful AI assistant. Be concise and professional.'
+            },
+
+            elements: {
+                feed: document.getElementById('chat-feed'),
+                input: document.getElementById('user-input'),
+                list: document.getElementById('chat-list'),
+                modal: document.getElementById('settings-modal'),
+                dashboard: document.getElementById('roblox-dashboard')
+            },
+
+            init() {
+                this.renderHistory();
+                if(this.state.chats.length > 0) {
+                    this.loadChat(this.state.chats[0].id);
+                } else {
+                    this.createChat();
+                }
+
+                // Auto-resize textarea
+                this.elements.input.addEventListener('input', function() {
+                    this.style.height = 'auto'; this.style.height = this.scrollHeight + 'px';
+                });
+                this.elements.input.addEventListener('keydown', (e) => {
+                    if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.sendMessage(); }
+                });
+            },
+
+            // --- CHAT MANAGEMENT ---
+            createChat() {
+                const newChat = {
+                    id: Date.now().toString(),
+                    title: 'New Chat',
+                    messages: [],
+                    timestamp: Date.now()
+                };
+                this.state.chats.unshift(newChat);
+                this.state.currentChatId = newChat.id;
+                this.saveState();
+                this.renderHistory();
+                this.elements.feed.innerHTML = ''; 
+                this.addMessage('ai', 'Chat started. Choose a mode above or upload a file.');
+            },
+
+            loadChat(id) {
+                this.state.currentChatId = id;
+                const chat = this.state.chats.find(c => c.id === id);
+                this.elements.feed.innerHTML = '';
+                chat.messages.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = `msg ${m.role}`;
+                    div.innerHTML = `
+                        <div class="avatar ${m.role}">${m.role === 'user' ? 'U' : 'N'}</div>
+                        <div class="bubble">${this.formatMessage(m.text)}</div>
+                    `;
+                    this.elements.feed.appendChild(div);
+                });
+                this.renderHistory();
+            },
+
+            deleteChat(id, e) {
+                e.stopPropagation();
+                if(!confirm('Delete this chat?')) return;
+                this.state.chats = this.state.chats.filter(c => c.id !== id);
+                this.saveState();
+                if(this.state.currentChatId === id) {
+                    this.createChat();
+                } else {
+                    this.renderHistory();
+                }
+            },
+
+            saveState() {
+                localStorage.setItem('nova_chats_v2', JSON.stringify(this.state.chats));
+            },
+
+            // --- MESSAGING ---
+            async sendMessage() {
+                const text = this.elements.input.value.trim();
+                if(!text) return;
+
+                const currentChat = this.state.chats.find(c => c.id === this.state.currentChatId);
+                if(currentChat.messages.length === 0) {
+                    currentChat.title = text.slice(0, 20) + '...';
+                    this.saveState();
+                    this.renderHistory();
+                }
+
+                // User Message
+                this.addMessage('user', text);
+                currentChat.messages.push({ role: 'user', text: text });
+                this.elements.input.value = '';
+                this.elements.input.style.height = 'auto';
+
+                // AI Processing
+                this.showTyping();
+                
+                // Mode Specific Logic
+                if (this.state.mode === 'image') {
+                    await this.handleImage(text, currentChat);
+                } else {
+                    await this.handleLLM(text, currentChat);
+                }
+            },
+
+            async handleLLM(text, chat) {
+                let prompt = this.state.systemPrompt;
+                
+                if (this.state.mode === 'roblox') {
+                    prompt += " You are an expert Roblox Lua scripter. If you write code, wrap it in ```lua blocks.";
+                } else if (this.state.mode === 'research') {
+                    prompt += " Answer with factual information. If you don't know, say so. Use citations like [1].";
+                }
+
+                const context = [
+                    { role: "system", content: prompt },
+                    ...chat.messages.slice(-10).map(m => ({ role: m.role, content: m.text }))
+                ];
+
+                let aiText = "";
+
+                if (this.state.apiKey) {
+                    // Real API Call
+                    try {
+                        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${this.state.apiKey}`
+                            },
+                            body: JSON.stringify({
+                                model: "gpt-3.5-turbo",
+                                messages: context
+                            })
+                        });
+                        const data = await res.json();
+                        if(data.error) throw new Error(data.error.message);
+                        aiText = data.choices[0].message.content;
+                    } catch (e) {
+                        aiText = `Error: ${e.message}`;
+                    }
+                } else {
+                    // Mock AI (Demo)
+                    await new Promise(r => setTimeout(r, 1500));
+                    aiText = this.getMockResponse(text);
+                }
+
+                this.removeTyping();
+                this.addMessage('ai', aiText);
+                chat.messages.push({ role: 'assistant', text: aiText });
+                this.saveState();
+
+                // Special Effect for Research Mode
+                if (this.state.mode === 'research' && !this.state.apiKey) {
+                    this.simulateSearch(text);
+                }
+            },
+
+            async handleImage(text, chat) {
+                let url = "";
+                if (this.state.apiKey) {
+                    try {
+                        const res = await fetch('https://api.openai.com/v1/images/generations', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${this.state.apiKey}`
+                            },
+                            body: JSON.stringify({ prompt: text, n: 1, size: "512x512" })
+                        });
+                        const data = await res.json();
+                        url = data.data[0].url;
+                    } catch (e) { url = null; }
+                } else {
+                    url = `https://picsum.photos/seed/${encodeURIComponent(text)}/512/512`;
+                }
+
+                this.removeTyping();
+                const html = `<img src="${url}" style="max-width:100%; border-radius:8px; border:1px solid #444;"><br><span style="font-size:10px;color:#888;">${text}</span>`;
+                this.addMessage('ai', html);
+                chat.messages.push({ role: 'assistant', text: html }); // Saving HTML to history for simplicity
+                this.saveState();
+            },
+
+            // --- UI HELPERS ---
+            addMessage(role, htmlContent) {
+                const div = document.createElement('div');
+                div.className = `msg ${role}`;
+                const processed = this.formatMessage(htmlContent);
+                
+                div.innerHTML = `
+                    <div class="avatar ${role}">${role === 'user' ? 'U' : 'N'}</div>
+                    <div class="bubble">${processed}</div>
+                `;
+                this.elements.feed.appendChild(div);
+                this.elements.feed.scrollTop = this.elements.feed.scrollHeight;
+            },
+
+            showTyping() {
+                const div = document.createElement('div');
+                div.id = 'typing-indicator';
+                div.className = 'msg ai';
+                div.innerHTML = `
+                    <div class="avatar ai">N</div>
+                    <div class="bubble" style="color:#888"><i>Nova is thinking...</i></div>
+                `;
+                this.elements.feed.appendChild(div);
+                this.elements.feed.scrollTop = this.elements.feed.scrollHeight;
+            },
+
+            removeTyping() {
+                const el = document.getElementById('typing-indicator');
+                if(el) el.remove();
+            },
+
+            renderHistory() {
+                this.elements.list.innerHTML = '';
+                this.state.chats.forEach(c => {
+                    const el = document.createElement('div');
+                    el.className = `chat-item ${c.id === this.state.currentChatId ? 'active' : ''}`;
+                    el.innerHTML = `
+                        <span style="flex:1; overflow:hidden; text-overflow:ellipsis;">💬 ${c.title}</span>
+                        <span class="delete-chat" onclick="app.deleteChat('${c.id}', event)">✕</span>
+                    `;
+                    el.onclick = () => this.loadChat(c.id);
+                    this.elements.list.appendChild(el);
+                });
+            },
+
+            // --- UTILS ---
+            setMode(mode) {
+                this.state.mode = mode;
+                document.querySelectorAll('.mode-switch').forEach(b => b.classList.remove('active'));
+                document.getElementById(`mode-${mode}`).classList.add('active');
+                
+                // Dashboard Visibility
+                if(mode === 'roblox') {
+                    this.elements.dashboard.classList.add('active');
+                    this.elements.input.placeholder = "Describe a script you need...";
+                } else {
+                    this.elements.dashboard.classList.remove('active');
+                    this.elements.input.placeholder = "Type a message...";
+                }
+            },
+
+            handleFile(input) {
+                const file = input.files[0];
+                if(!file) return;
+                
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const content = e.target.result;
+                    this.addMessage('user', `📎 Uploaded: <b>${file.name}</b>`);
+                    this.showTyping();
+                    
+                    // In a real app, we'd summarize the file. Here we simulate reading it.
+                    const prompt = `The user uploaded a file named ${file.name} with this content:\n\n${content}\n\nAnalyze this file.`;
+                    
+                    // Add to context temporarily
+                    const currentChat = this.state.chats.find(c => c.id === this.state.currentChatId);
+                    currentChat.messages.push({ role: 'user', text: `[FILE UPLOAD: ${file.name}]` });
+                    
+                    await this.handleLLM(prompt, currentChat);
+                };
+                reader.readAsText(file);
+            },
+
+            formatMessage(text) {
+                if(!text) return '';
+                // Code Block Parser with Download Button
+                text = text.replace(/```lua([\s\S]*?)```/g, (match, code) => {
+                    const b64 = btoa(code);
+                    return `
+                        <div class="code-actions">
+                            <button class="code-btn" onclick="app.downloadLua('${b64}')">Download Lua</button>
+                            <button class="code-btn" onclick="navigator.clipboard.writeText(\`${code.replace(/`/g, '\\`')}\`)">Copy</button>
+                        </div>
+                        <pre><code>${code}</code></pre>
+                    `;
+                });
+                
+                text = text.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+                text = text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+                text = text.replace(/\n/g, '<br>');
+                return text;
+            },
+
+            downloadLua(b64Data) {
+                const data = atob(b64Data);
+                const blob = new Blob([data], { type: 'text/plain' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'script.lua';
+                a.click();
+                window.URL.revokeObjectURL(url);
+            },
+
+            simulateSearch(query) {
+                // Creates fake search cards for effect
+                const cards = `
+                    <br>
+                    <div class="search-result">
+                        <div>
+                            <div class="search-meta">roblox.com • Wiki</div>
+                            <div class="search-title">Roblox Scripting Tutorials - ${query}</div>
+                            <div class="search-snippet">Learn how to script in Roblox Studio. The best resource for beginners and pros...</div>
+                        </div>
+                    </div>
+                    <div class="search-result">
+                        <div>
+                            <div class="search-meta">devforum.roblox.com</div>
+                            <div class="search-title">API Reference for ${query}</div>
+                            <div class="search-snippet">Full documentation on the API classes used in ${query} development.</div>
+                        </div>
+                    </div>
+                `;
+                const div = document.createElement('div');
+                div.innerHTML = cards;
+                this.elements.feed.appendChild(div);
+                this.elements.feed.scrollTop = this.elements.feed.scrollHeight;
+            },
+
+            toggleSettings() {
+                this.elements.modal.style.display = 'flex';
+                document.getElementById('api-key').value = this.state.apiKey;
+                document.getElementById('sys-prompt').value = this.state.systemPrompt;
+            },
+
+            saveSettings() {
+                this.state.apiKey = document.getElementById('api-key').value;
+                this.state.systemPrompt = document.getElementById('sys-prompt').value;
+                localStorage.setItem('nova_api_key', this.state.apiKey);
+                localStorage.setItem('nova_sys_prompt', this.state.systemPrompt);
+                this.elements.modal.style.display = 'none';
+                this.addMessage('ai', '✅ Settings saved.');
+            },
+
+            getMockResponse(text) {
+                if(this.state.mode === 'roblox') return `Since no API key is provided, here is a demo script for "${text}":\n\n\`\`\`lua\nlocal Players = game:GetService("Players")\n\nPlayers.PlayerAdded:Connect(function(player)\n\tplayer.CharacterAdded:Connect(function(char)\n\t\tprint("Character loaded for: " .. player.Name)\n\tend)\nend)\n\`\`\``;
+                if(this.state.mode === 'research') return `Here is what I found regarding **${text}**:\n\nBased on standard knowledge, this topic relates to... [1] Wikipedia. [2] General Sources.\n\n(Add API Key for real results)`;
+                return "I am in Demo Mode. Please enter an OpenAI API Key in Settings for me to be smart.";
+            }
+        };
+
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
